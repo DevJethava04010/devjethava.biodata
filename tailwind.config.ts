@@ -66,6 +66,12 @@ export default {
           DEFAULT: "hsl(var(--cream))",
           dark: "hsl(var(--cream-dark))",
         },
+        glass: "hsl(var(--glass))",
+      },
+      boxShadow: {
+        // shadow-soft / shadow-card are already defined as plain utility
+        // classes in index.css's @layer utilities — only the new one lives here.
+        glass: "var(--shadow-glass)",
       },
       borderRadius: {
         lg: "var(--radius)",

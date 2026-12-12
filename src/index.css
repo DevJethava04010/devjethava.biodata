@@ -42,11 +42,19 @@
     --cream: 40 40% 96%;
     --cream-dark: 36 25% 88%;
 
+    /* Frosted-glass surface for controls placed over photos/media rather than
+       a page background (lightbox close/prev/next, and future overlay icon
+       buttons) — kept the same across light/dark mode since it sits on top of
+       arbitrary image content, not the page itself. Pair with border-gold /
+       border-gold-light for the matching golden frame used on the profile photo. */
+    --glass: 0 0% 100%;
+
     --font-display: 'Playfair Display', serif;
     --font-body: 'Lato', sans-serif;
 
     --shadow-soft: 0 4px 20px -4px hsl(36 30% 50% / 0.15);
     --shadow-card: 0 8px 30px -8px hsl(36 30% 50% / 0.2);
+    --shadow-glass: 0 2px 12px rgba(0, 0, 0, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.35);
   }
 
   .dark {
