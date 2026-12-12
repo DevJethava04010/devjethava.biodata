@@ -106,3 +106,42 @@ export function ensurePhotosSchema() {
     }
     return photosSchemaReady;
 }
+
+let reviewsSchemaReady: Promise<void> | null = null;
+
+/** Creates the reviews table on first use, then caches the result per instance. */
+export function ensureReviewsSchema() {
+    if (!sql) return Promise.reject(new Error("No database connection string configured"));
+    if (!reviewsSchemaReady) {
+        reviewsSchemaReady = (async () => {
+            await sql`
+                CREATE TABLE IF NOT EXISTS reviews (
+                    id              bigserial PRIMARY KEY,
+                    created_at      timestamptz NOT NULL DEFAULT now(),
+                    visitor_id      text,
+                    session_id      text,
+                    name            text NOT NULL,
+                    rating          integer NOT NULL,
+                    comment         text,
+                    ip              text,
+                    ip_hash         text,
+                    user_agent      text,
+                    browser         text,
+                    browser_version text,
+                    os              text,
+                    device_type     text,
+                    device_model    text,
+                    country         text,
+                    region          text,
+                    city            text
+                )
+            `;
+            await sql`CREATE INDEX IF NOT EXISTS reviews_created_at_idx ON reviews (created_at DESC)`;
+            await sql`CREATE INDEX IF NOT EXISTS reviews_visitor_id_idx ON reviews (visitor_id)`;
+        })().catch((error) => {
+            reviewsSchemaReady = null;
+            throw error;
+        });
+    }
+    return reviewsSchemaReady;
+}
