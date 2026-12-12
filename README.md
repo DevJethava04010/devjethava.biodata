@@ -60,6 +60,34 @@ This project is built with:
 - shadcn-ui
 - Tailwind CSS
 
+## Visitor analytics
+
+Every page load is recorded by `api/track.ts` into a Postgres table (`visits`), and the
+dashboard lives at `/analytics`.
+
+What gets stored: browser, browser version, OS, device type and model, screen and viewport
+size, language, timezone, CPU cores, memory, network type, referrer, UTM tags, time on page,
+and the visitor's approximate location (country / region / city / lat-long) resolved
+server-side from the request IP — no browser location permission is involved, so the visitor
+sees no prompt.
+
+### Setup on Vercel
+
+1. **Database** — project → Storage → Create Database → Postgres (Neon). Vercel injects
+   `DATABASE_URL` automatically. The `visits` table is created on the first request.
+2. **Dashboard token** — project → Settings → Environment Variables → add `ANALYTICS_TOKEN`
+   with a long random string. Without it `/api/stats` returns 503 and the dashboard stays shut.
+3. Redeploy, open `https://<your-domain>/analytics` and enter the token.
+
+Optional variables are listed in `.env.example` — including `ANALYTICS_STORE_IP=false` to
+store a truncated IP instead of the full address.
+
+### A note on privacy
+
+IP-derived location and device details are personal data under GDPR/DPDP. The site has no
+consent banner, so if visitors from the EU/UK matter to you, either add one or set
+`ANALYTICS_STORE_IP=false` and drop the lat/long columns.
+
 ## How can I deploy this project?
 
 Simply open [Vercel](https://vercel.com/) and click on connect git repo.
