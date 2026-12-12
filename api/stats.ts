@@ -4,6 +4,10 @@ import { ensureSchema, hasDb, sql } from "./_db.js";
 import { first } from "./_http.js";
 
 export default async function handler(request: VercelRequest, response: VercelResponse) {
+    // Set upfront, not just on the success path, so a stale 401 (e.g. right
+    // after rotating ANALYTICS_TOKEN) is never cached by the browser.
+    response.setHeader("Cache-Control", "no-store");
+
     if (!process.env.ANALYTICS_TOKEN) {
         return response.status(503).json({ error: "ANALYTICS_TOKEN is not configured on the server" });
     }
@@ -89,7 +93,6 @@ export default async function handler(request: VercelRequest, response: VercelRe
                 `,
             ]);
 
-        response.setHeader("Cache-Control", "no-store");
         return response.status(200).json({
             totals: totals[0] ?? {},
             daily,

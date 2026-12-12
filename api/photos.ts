@@ -92,6 +92,10 @@ async function handleDelete(request: VercelRequest, response: VercelResponse) {
 }
 
 export default async function handler(request: VercelRequest, response: VercelResponse) {
+    // Default for every response; handleGet's success path overrides this
+    // with its own (admin vs public) caching rule.
+    response.setHeader("Cache-Control", "no-store");
+
     try {
         if (request.method === "GET") return await handleGet(request, response);
         if (request.method === "PUT") return await handlePut(request, response);

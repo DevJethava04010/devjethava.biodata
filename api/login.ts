@@ -15,6 +15,8 @@ function safeEqual(a: string, b: string): boolean {
  * endpoint still just checks one bearer token as before.
  */
 export default async function handler(request: VercelRequest, response: VercelResponse) {
+    response.setHeader("Cache-Control", "no-store");
+
     if (request.method !== "POST") {
         response.setHeader("Allow", "POST");
         return response.status(405).json({ error: "Method not allowed" });
