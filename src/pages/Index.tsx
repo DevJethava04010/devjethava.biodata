@@ -2,6 +2,7 @@ import profilePhoto from "@/assets/profile-photo.jpg";
 import DetailRow from "@/components/DetailRow";
 import SectionTitle from "@/components/SectionTitle";
 import PhotoGallery from "@/components/PhotoGallery";
+import ReviewPrompt from "@/components/ReviewPrompt";
 import { Heart, Phone, Mail, MapPin, Download, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { usePdfDownload } from "@/hooks/use-pdf-download";
@@ -138,6 +139,8 @@ const Index = () => {
                     Created with ❤️ for a beautiful beginning
                 </p>
             </div>
+
+            <ReviewPrompt />
         </div>
     );
 };
