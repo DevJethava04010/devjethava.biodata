@@ -71,7 +71,8 @@ doing its own data-fetching and formatting inline.
 
 ```
 api/                        Vercel serverless functions (one file = one endpoint)
-  _auth.ts                  shared ANALYTICS_TOKEN check (timing-safe, header or ?token=)
+  _auth.ts                  shared ANALYTICS_TOKEN check + email/password re-verification
+                             (timing-safe; token via header or ?token=)
   _http.ts                  shared request-parsing helpers (first/text/int/parseJsonBody)
   _db.ts                    Neon client + schema creation for `visits`/`photos`/`reviews` tables
   _geo.ts                   IP → approximate location (Vercel edge headers; no browser prompt)
@@ -82,13 +83,16 @@ api/                        Vercel serverless functions (one file = one endpoint
   stats.ts                  GET  /api/stats   — aggregated dashboard data (token-gated)
   photos.ts                 GET/PUT/DELETE /api/photos — public list / admin selection / delete
   reviews.ts                POST /api/reviews (public) / GET (token-gated) — visitor reviews
+  flush.ts                  POST /api/flush — deletes all visits+reviews; token AND a fresh
+                             email/password re-check both required
 
 src/
   pages/                    one file per route — Index (the biodata page), Analytics
                              (the admin dashboard), NotFound
   components/
     analytics/              dashboard building blocks: StatTile, BarList, VisitsChart,
-                             RecentVisitsTable, ReviewsTable, PhotoManager, LoginGate
+                             RecentVisitsTable, ReviewsTable, PhotoManager, LoginGate,
+                             FlushDataButton
     ui/                     shadcn primitives (Button, Card, Dialog, …)
     StarRating.tsx          read-only star display, used by ReviewsTable (the popup's
                              interactive picker stays separate — it needs per-star
@@ -234,6 +238,20 @@ comment — shown once per device, not on every refresh.
   `/analytics` dashboard, never displayed publicly on the homepage. The dashboard's **Reviews**
   card shows reviewer name, star rating, comment, and the linked device/location (expand a row for
   IP/OS/user-agent detail), plus two stat tiles for review count and average rating.
+
+## Flushing all data
+
+The dashboard's **Danger zone** card (bottom of `/analytics`) permanently deletes every recorded
+visit and review. The homepage photo gallery selection is untouched — it's the admin's own
+curated content, not collected visitor data, so it isn't part of this.
+
+This needs two separate proofs, not one: your session token (already required for `/analytics`)
+*and* your email+password typed again into the confirmation dialog. `api/flush.ts` checks both —
+a valid token alone isn't enough for something this destructive. The two failure modes are
+deliberately distinguishable: an invalid/expired **token** returns 401 and bounces you to the
+sign-in screen (consistent with every other endpoint), while **wrong email/password** in the
+confirmation dialog returns 403 and just shows an inline error in the still-open dialog, so one
+typo doesn't throw you out of the dashboard entirely.
 
 ## Design tokens (`glass`)
 
