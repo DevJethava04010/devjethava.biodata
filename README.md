@@ -4,6 +4,27 @@
 
 **URL**: https://devjethava-biodata.vercel.app/
 
+## Features
+
+- **The biodata page itself** — personal/family/contact details, a photo gallery, and a
+  one-click **Download PDF** that renders the page to a multi-page PDF client-side.
+- **[Visitor analytics](#visitor-analytics)** — every page load is recorded (device, browser,
+  approximate location, referrer, UTM tags, time on page) into a private `/analytics` dashboard,
+  with no browser permission prompt involved.
+- **[Homepage photo gallery](#homepage-photo-gallery)** — which photos show on the homepage, and
+  in what order, is picked from the dashboard, not hardcoded; a lightbox with left/right
+  navigation lets visitors view them full-size.
+- **[Visitor reviews](#visitor-reviews)** — a once-per-device popup asks for a quick star rating
+  and optional comment, shown in the dashboard linked to that visitor's device info.
+- **Sign-in with email + password** — the dashboard is protected by a sign-in form (not a raw
+  token), with a **Log out** button and a loading screen instead of a flash of zeroed stats while
+  the first request is in flight.
+- **[Flushing all data](#flushing-all-data)** — a "Danger zone" in the dashboard can permanently
+  delete all collected visits and reviews, gated by re-entering your email and password on top of
+  an already-valid session.
+- **[A shared frosted-glass icon button style](#design-tokens-glass)** — reusable design tokens
+  for any icon button placed over a photo or other media, not just a one-off style.
+
 ## How can I edit this code?
 
 There are several ways of editing your application.
