@@ -73,7 +73,7 @@ doing its own data-fetching and formatting inline.
 api/                        Vercel serverless functions (one file = one endpoint)
   _auth.ts                  shared ANALYTICS_TOKEN check (timing-safe, header or ?token=)
   _http.ts                  shared request-parsing helpers (first/text/int/parseJsonBody)
-  _db.ts                    Neon client + schema creation for `visits` and `photos` tables
+  _db.ts                    Neon client + schema creation for `visits`/`photos`/`reviews` tables
   _geo.ts                   IP → approximate location (Vercel edge headers; no browser prompt)
   _ua.ts                    dependency-free user-agent parser (browser/OS/device)
   _photos-manifest.ts       the fixed list of photos an admin can pick from
@@ -81,28 +81,36 @@ api/                        Vercel serverless functions (one file = one endpoint
   track.ts                  POST /api/track   — records one visit per page load
   stats.ts                  GET  /api/stats   — aggregated dashboard data (token-gated)
   photos.ts                 GET/PUT/DELETE /api/photos — public list / admin selection / delete
+  reviews.ts                POST /api/reviews (public) / GET (token-gated) — visitor reviews
 
 src/
   pages/                    one file per route — Index (the biodata page), Analytics
                              (the admin dashboard), NotFound
   components/
     analytics/              dashboard building blocks: StatTile, BarList, VisitsChart,
-                             RecentVisitsTable, PhotoManager, LoginGate
+                             RecentVisitsTable, ReviewsTable, PhotoManager, LoginGate
     ui/                     shadcn primitives (Button, Card, Dialog, …)
-    PhotoGallery.tsx, DetailRow.tsx, SectionTitle.tsx, NavLink.tsx — biodata-page pieces
+    PhotoGallery.tsx, ReviewPrompt.tsx, StarRating.tsx, DetailRow.tsx, SectionTitle.tsx,
+    NavLink.tsx — biodata-page pieces
   hooks/
     use-analytics-token.ts  localStorage-backed /analytics access token + logout
     use-stats.ts            fetches /api/stats, handles 401 by logging out
+    use-reviews.ts          fetches /api/reviews, same 401-handling pattern
     use-pdf-download.ts     renders the biodata page to a multi-page PDF
     use-mobile.tsx, use-toast.ts
   lib/
     api-client.ts           authedFetch() — the one place that attaches the analytics
                              token header and normalizes fetch/HTTP/JSON errors
     analytics.ts            trackVisit() — fires once per page load from App.tsx
+    visitor-id.ts           getVisitorId()/getSessionId() — shared by trackVisit() and
+                             the review popup so both tag requests with the same ids
+    review-prompt-state.ts  localStorage flag: has this device already dealt with
+                             the review popup (submitted or dismissed)?
     format.ts               formatDuration/formatDay shared by the dashboard
     utils.ts                cn() class-merging helper
   types/
-    analytics.ts, photo.ts  shapes shared between components (mirror what the API returns)
+    analytics.ts, photo.ts, review.ts — shapes shared between components (mirror
+    what each API returns)
 ```
 
 Why it's split this way: `stats.ts` and `photos.ts` both need the same token check and the
@@ -202,6 +210,27 @@ table, so you can change the gallery without a redeploy.
 around (last photo → next goes back to first), arrow keys work while it's open, and each
 transition slides/fades in from the direction you navigated. Close/prev/next all share one
 frosted-glass icon button style (see below).
+
+## Visitor reviews
+
+A popup in the bottom-right corner asks homepage visitors for a quick star rating and (optional)
+comment — shown once per device, not on every refresh.
+
+- **Shows once, non-intrusively.** It appears a few seconds after the page loads (not instantly),
+  and only if this browser has never submitted or dismissed it before — tracked by a
+  `biodata.reviewPrompt` flag in `localStorage` (`src/lib/review-prompt-state.ts`), separate from
+  the visit-tracking id. Closing it without submitting counts as "dealt with," same as submitting.
+- **Name and a 1–5 star rating are both required** before **Submit** enables; a comment is
+  optional. The star picker also shows a matching emoji/label (😞 → 😍) for the hovered/selected
+  value.
+- **`POST /api/reviews`** is public (any visitor can submit) and records the same device/location
+  details as `api/track.ts` — browser, OS, device type, approximate location — tagged with the
+  same `visitorId`/`sessionId` as that visitor's tracked visits (`src/lib/visitor-id.ts`), so a
+  review can be cross-referenced with that device's visit history.
+- **`GET /api/reviews`** is token-gated, same as stats — reviews are only ever visible in the
+  `/analytics` dashboard, never displayed publicly on the homepage. The dashboard's **Reviews**
+  card shows reviewer name, star rating, comment, and the linked device/location (expand a row for
+  IP/OS/user-agent detail), plus two stat tiles for review count and average rating.
 
 ## Design tokens (`glass`)
 
