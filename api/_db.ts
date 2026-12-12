@@ -1,4 +1,5 @@
 import { neon } from "@neondatabase/serverless";
+import { PHOTO_MANIFEST } from "./_photos-manifest.js";
 
 // Vercel's Postgres/Neon integration injects one of these automatically.
 const connectionString =
@@ -63,4 +64,41 @@ export function ensureSchema() {
         });
     }
     return schemaReady;
+}
+
+let photosSchemaReady: Promise<void> | null = null;
+
+/**
+ * Creates the photos table and keeps it in sync with PHOTO_MANIFEST: any
+ * manifest entry not yet in the table is inserted with its default
+ * visibility, so adding a photo to the manifest makes it pickable after the
+ * next deploy without a manual migration. Existing rows (and any admin
+ * edits already made to them) are left untouched.
+ */
+export function ensurePhotosSchema() {
+    if (!sql) return Promise.reject(new Error("No database connection string configured"));
+    if (!photosSchemaReady) {
+        photosSchemaReady = (async () => {
+            await sql`
+                CREATE TABLE IF NOT EXISTS photos (
+                    filename    text PRIMARY KEY,
+                    alt         text NOT NULL DEFAULT '',
+                    visible     boolean NOT NULL DEFAULT false,
+                    sort_order  integer NOT NULL DEFAULT 0,
+                    updated_at  timestamptz NOT NULL DEFAULT now()
+                )
+            `;
+            for (const [index, photo] of PHOTO_MANIFEST.entries()) {
+                await sql`
+                    INSERT INTO photos (filename, alt, visible, sort_order)
+                    VALUES (${photo.filename}, ${photo.alt}, ${photo.defaultVisible}, ${index})
+                    ON CONFLICT (filename) DO NOTHING
+                `;
+            }
+        })().catch((error) => {
+            photosSchemaReady = null;
+            throw error;
+        });
+    }
+    return photosSchemaReady;
 }

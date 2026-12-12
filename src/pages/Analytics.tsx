@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Loader2, RefreshCw, Users, Eye, Clock, Bot } from "lucide-react";
+import { Loader2, RefreshCw, Users, Eye, Clock, Bot, ChevronUp, ChevronDown, Image as ImageIcon } from "lucide-react";
 
 const TOKEN_KEY = "biodata.analyticsToken";
 
@@ -114,6 +116,137 @@ const ChartTooltip = ({ active, payload, label }: ChartTooltipProps) => {
                 {payload[0].value} visit{payload[0].value === 1 ? "" : "s"}
             </div>
         </div>
+    );
+};
+
+type Photo = { filename: string; alt: string; visible: boolean; sortOrder: number };
+
+const PhotoManager = ({ token }: { token: string }) => {
+    const [photos, setPhotos] = useState<Photo[] | null>(null);
+    const [loading, setLoading] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [dirty, setDirty] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    useEffect(() => {
+        let cancelled = false;
+        setLoading(true);
+        fetch("/api/photos", { headers: { "x-analytics-token": token } })
+            .then((response) => response.json())
+            .then((data: { photos?: Photo[] }) => {
+                if (!cancelled) setPhotos(data.photos ?? []);
+            })
+            .catch(() => !cancelled && setError("Could not load photos."))
+            .finally(() => !cancelled && setLoading(false));
+        return () => {
+            cancelled = true;
+        };
+    }, [token]);
+
+    const move = (index: number, direction: -1 | 1) => {
+        setPhotos((current) => {
+            if (!current) return current;
+            const next = [...current];
+            const target = index + direction;
+            if (target < 0 || target >= next.length) return current;
+            [next[index], next[target]] = [next[target], next[index]];
+            return next;
+        });
+        setDirty(true);
+    };
+
+    const toggleVisible = (filename: string) => {
+        setPhotos((current) =>
+            current?.map((photo) => (photo.filename === filename ? { ...photo, visible: !photo.visible } : photo)) ?? current,
+        );
+        setDirty(true);
+    };
+
+    const save = async () => {
+        if (!photos) return;
+        setSaving(true);
+        setError(null);
+        try {
+            const response = await fetch("/api/photos", {
+                method: "PUT",
+                headers: { "Content-Type": "application/json", "x-analytics-token": token },
+                body: JSON.stringify({
+                    photos: photos.map((photo, index) => ({ filename: photo.filename, visible: photo.visible, sortOrder: index })),
+                }),
+            });
+            const data = await response.json().catch(() => null);
+            if (!response.ok) {
+                setError(data?.error ?? "Could not save the photo selection.");
+                toast.error(data?.error ?? "Could not save the photo selection.");
+                return;
+            }
+            setPhotos(data.photos ?? photos);
+            setDirty(false);
+            toast.success("Gallery updated.");
+        } catch {
+            setError("Could not reach the server.");
+            toast.error("Could not reach the server.");
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <Card className="p-4">
+            <div className="flex items-center justify-between mb-3">
+                <h3 className="text-sm font-semibold text-foreground flex items-center gap-1.5">
+                    <ImageIcon className="w-4 h-4" />
+                    Homepage gallery
+                </h3>
+                <Button size="sm" onClick={() => void save()} disabled={!dirty || saving || !photos}>
+                    {saving ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : null}
+                    Save changes
+                </Button>
+            </div>
+            <p className="text-xs text-muted-foreground mb-3">
+                Checked photos show on the homepage gallery, in this order. Unchecked ones stay available here but won't be shown.
+            </p>
+            {error && <p className="text-sm text-destructive mb-3">{error}</p>}
+            {loading && <p className="text-sm text-muted-foreground">Loading photos…</p>}
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {photos?.map((photo, index) => (
+                    <div
+                        key={photo.filename}
+                        className={`rounded-lg border p-2 space-y-2 ${photo.visible ? "border-primary/50 bg-primary/5" : "border-border"}`}
+                    >
+                        <div className="aspect-[4/5] overflow-hidden rounded-md bg-muted">
+                            <img src={`/photos/${photo.filename}`} alt={photo.alt} className="h-full w-full object-cover" />
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                            <label className="flex items-center gap-1.5 text-xs text-foreground">
+                                <Checkbox checked={photo.visible} onCheckedChange={() => toggleVisible(photo.filename)} />
+                                Show
+                            </label>
+                            <div className="flex gap-1">
+                                <Button
+                                    variant="outline"
+                                    size="icon"
+                                    className="h-6 w-6"
+                                    disabled={index === 0}
+                                    onClick={() => move(index, -1)}
+                                >
+                                    <ChevronUp className="w-3.5 h-3.5" />
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    size="icon"
+                                    className="h-6 w-6"
+                                    disabled={index === (photos?.length ?? 0) - 1}
+                                    onClick={() => move(index, 1)}
+                                >
+                                    <ChevronDown className="w-3.5 h-3.5" />
+                                </Button>
+                            </div>
+                        </div>
+                    </div>
+                ))}
+            </div>
+        </Card>
     );
 };
 
@@ -273,6 +406,8 @@ const Analytics = () => {
                     <BarList title="Operating systems" rows={stats?.operatingSystems ?? []} />
                     <BarList title="Referrers" rows={stats?.referrers ?? []} />
                 </div>
+
+                <PhotoManager token={token} />
 
                 <Card className="p-4">
                     <h3 className="text-sm font-semibold text-foreground mb-3">Recent visits</h3>
