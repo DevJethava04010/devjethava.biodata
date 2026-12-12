@@ -1,27 +1,13 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { timingSafeEqual } from "node:crypto";
+import { isAuthorized } from "./_auth.js";
 import { ensureSchema, hasDb, sql } from "./_db.js";
-
-function first(value: string | string[] | undefined): string | null {
-    if (Array.isArray(value)) return value[0] ?? null;
-    return value ?? null;
-}
-
-function tokenMatches(provided: string | null, expected: string): boolean {
-    if (!provided) return false;
-    const a = Buffer.from(provided);
-    const b = Buffer.from(expected);
-    return a.length === b.length && timingSafeEqual(a, b);
-}
+import { first } from "./_http.js";
 
 export default async function handler(request: VercelRequest, response: VercelResponse) {
-    const expected = process.env.ANALYTICS_TOKEN;
-    if (!expected) {
+    if (!process.env.ANALYTICS_TOKEN) {
         return response.status(503).json({ error: "ANALYTICS_TOKEN is not configured on the server" });
     }
-
-    const provided = first(request.headers["x-analytics-token"]) ?? first(request.query.token as string | string[]);
-    if (!tokenMatches(provided, expected)) {
+    if (!isAuthorized(request)) {
         return response.status(401).json({ error: "Unauthorized" });
     }
 

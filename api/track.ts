@@ -1,33 +1,8 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { ensureSchema, hasDb, sql } from "./_db.js";
 import { getClientIp, hashIp, maskIp, resolveGeo } from "./_geo.js";
+import { int, parseJsonBody, text } from "./_http.js";
 import { parseUserAgent } from "./_ua.js";
-
-const MAX_BODY_BYTES = 16 * 1024;
-
-function parseBody(body: unknown): Record<string, unknown> {
-    if (!body) return {};
-    if (typeof body === "string") {
-        if (body.length > MAX_BODY_BYTES) return {};
-        try {
-            return JSON.parse(body);
-        } catch {
-            return {};
-        }
-    }
-    return typeof body === "object" ? (body as Record<string, unknown>) : {};
-}
-
-function text(value: unknown, maxLength = 512): string | null {
-    if (typeof value !== "string") return null;
-    const trimmed = value.trim();
-    return trimmed ? trimmed.slice(0, maxLength) : null;
-}
-
-function int(value: unknown): number | null {
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? Math.trunc(parsed) : null;
-}
 
 function hostOf(url: string | null): string | null {
     if (!url) return null;
@@ -44,7 +19,7 @@ export default async function handler(request: VercelRequest, response: VercelRe
         return response.status(405).json({ error: "Method not allowed" });
     }
 
-    const body = parseBody(request.body);
+    const body = parseJsonBody(request.body);
 
     // Visits are recorded best-effort: a tracking failure must never surface to the visitor.
     if (!hasDb) return response.status(202).json({ ok: false, reason: "no-database" });

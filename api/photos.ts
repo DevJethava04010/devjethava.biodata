@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { timingSafeEqual } from "node:crypto";
+import { isAuthorized } from "./_auth.js";
 import { ensurePhotosSchema, hasDb, sql } from "./_db.js";
+import { int, text } from "./_http.js";
 import { MANIFEST_BY_FILENAME, PHOTO_MANIFEST } from "./_photos-manifest.js";
 
 // Shown on the public site before any admin selection exists / if the DB isn't set up yet.
@@ -10,21 +11,6 @@ const FALLBACK_PHOTOS = PHOTO_MANIFEST.filter((photo) => photo.defaultVisible).m
     visible: true,
     sortOrder: index,
 }));
-
-function first(value: string | string[] | undefined): string | null {
-    if (Array.isArray(value)) return value[0] ?? null;
-    return value ?? null;
-}
-
-function isAuthorized(request: VercelRequest): boolean {
-    const expected = process.env.ANALYTICS_TOKEN;
-    if (!expected) return false;
-    const provided = first(request.headers["x-analytics-token"]);
-    if (!provided) return false;
-    const a = Buffer.from(provided);
-    const b = Buffer.from(expected);
-    return a.length === b.length && timingSafeEqual(a, b);
-}
 
 type PhotoRow = { filename: string; alt: string; visible: boolean; sort_order: number };
 
@@ -57,13 +43,13 @@ function parseUpdates(body: unknown): PhotoUpdate[] {
     const updates: PhotoUpdate[] = [];
     for (const entry of list) {
         if (!entry || typeof entry !== "object") continue;
-        const filename = (entry as { filename?: unknown }).filename;
+        const filename = text((entry as { filename?: unknown }).filename, 255);
         const visible = (entry as { visible?: unknown }).visible;
-        const sortOrder = Number((entry as { sortOrder?: unknown }).sortOrder);
-        if (typeof filename !== "string" || !MANIFEST_BY_FILENAME.has(filename)) continue;
+        const sortOrder = int((entry as { sortOrder?: unknown }).sortOrder);
+        if (!filename || !MANIFEST_BY_FILENAME.has(filename)) continue;
         if (typeof visible !== "boolean") continue;
-        if (!Number.isFinite(sortOrder)) continue;
-        updates.push({ filename, visible, sortOrder: Math.trunc(sortOrder) });
+        if (sortOrder === null) continue;
+        updates.push({ filename, visible, sortOrder });
     }
     return updates;
 }

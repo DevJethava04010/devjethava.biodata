@@ -2,16 +2,15 @@ import { useEffect, useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import type { Photo } from "@/types/photo";
 
 // Shown while /api/photos is loading, and if it ever fails — the gallery
 // should never come up empty.
-const FALLBACK_PHOTOS = [
+const FALLBACK_PHOTOS: Photo[] = [
     { filename: "gallery-4.png", alt: "Casual" },
     { filename: "20251022_180730.jpg", alt: "Traditional" },
     { filename: "gallery-3.jpg", alt: "Travel" },
 ];
-
-type Photo = { filename: string; alt: string };
 
 const PhotoGallery = () => {
     const [photos, setPhotos] = useState<Photo[]>(FALLBACK_PHOTOS);

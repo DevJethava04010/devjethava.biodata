@@ -1,48 +1,13 @@
-import { useRef, useState } from "react";
-import html2canvas from "html2canvas-pro";
-import { jsPDF } from "jspdf";
 import profilePhoto from "@/assets/profile-photo.jpg";
 import DetailRow from "@/components/DetailRow";
 import SectionTitle from "@/components/SectionTitle";
 import PhotoGallery from "@/components/PhotoGallery";
 import { Heart, Phone, Mail, MapPin, Download, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { usePdfDownload } from "@/hooks/use-pdf-download";
 
 const Index = () => {
-    const contentRef = useRef<HTMLDivElement>(null);
-    const [downloading, setDownloading] = useState(false);
-
-    const handleDownloadPDF = async () => {
-        if (!contentRef.current) return;
-        setDownloading(true);
-        try {
-            const canvas = await html2canvas(contentRef.current, {
-                scale: 2,
-                useCORS: true,
-                backgroundColor: "#FAF8F5",
-            });
-            const imgData = canvas.toDataURL("image/jpeg", 0.95);
-            const pdf = new jsPDF("p", "mm", "a4");
-            const pdfWidth = pdf.internal.pageSize.getWidth();
-            const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
-            let position = 0;
-            const pageHeight = pdf.internal.pageSize.getHeight();
-
-            pdf.addImage(imgData, "JPEG", 0, position, pdfWidth, pdfHeight);
-            let remainingHeight = pdfHeight - pageHeight;
-            while (remainingHeight > 0) {
-                position -= pageHeight;
-                pdf.addPage();
-                pdf.addImage(imgData, "JPEG", 0, position, pdfWidth, pdfHeight);
-                remainingHeight -= pageHeight;
-            }
-            pdf.save("Dev_Jethava_Biodata.pdf");
-        } catch (error) {
-            console.error("PDF generation failed:", error);
-        } finally {
-            setDownloading(false);
-        }
-    };
+    const { contentRef, downloading, download } = usePdfDownload("Dev_Jethava_Biodata.pdf");
 
     return (
         <div className="min-h-screen bg-background py-8 px-4">
@@ -60,7 +25,7 @@ const Index = () => {
                     </h1>
                     <p className="text-muted-foreground text-sm mt-1">श्री गणेशाय नमः</p>
                     <Button
-                        onClick={handleDownloadPDF}
+                        onClick={() => void download()}
                         disabled={downloading}
                         variant="outline"
                         size="sm"
