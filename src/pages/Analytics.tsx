@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Loader2, RefreshCw, Users, Eye, Clock, Bot } from "lucide-react";
+import { Loader2, RefreshCw, Users, Eye, Clock, Bot, LogOut } from "lucide-react";
 import BarList from "@/components/analytics/BarList";
 import PhotoManager from "@/components/analytics/PhotoManager";
 import RecentVisitsTable from "@/components/analytics/RecentVisitsTable";
@@ -53,6 +53,10 @@ const Analytics = () => {
                         </Button>
                         <Button variant="outline" size="sm" onClick={() => void reload()} disabled={loading}>
                             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+                        </Button>
+                        <Button variant="outline" size="sm" onClick={logout}>
+                            <LogOut className="w-4 h-4 mr-1.5" />
+                            Log out
                         </Button>
                     </div>
                 </header>
