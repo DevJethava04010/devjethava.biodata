@@ -90,7 +90,10 @@ src/
     analytics/              dashboard building blocks: StatTile, BarList, VisitsChart,
                              RecentVisitsTable, ReviewsTable, PhotoManager, LoginGate
     ui/                     shadcn primitives (Button, Card, Dialog, …)
-    PhotoGallery.tsx, ReviewPrompt.tsx, StarRating.tsx, DetailRow.tsx, SectionTitle.tsx,
+    StarRating.tsx          read-only star display, used by ReviewsTable (the popup's
+                             interactive picker stays separate — it needs per-star
+                             click/hover handlers a display-only component doesn't)
+    PhotoGallery.tsx, ReviewPrompt.tsx, DetailRow.tsx, SectionTitle.tsx,
     NavLink.tsx — biodata-page pieces
   hooks/
     use-analytics-token.ts  localStorage-backed /analytics access token + logout
