@@ -15,6 +15,9 @@ const buttonVariants = cva(
                 secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
                 ghost: "hover:bg-accent hover:text-accent-foreground",
                 link: "text-primary underline-offset-4 hover:underline",
+                // iOS-style frosted glass, for icon buttons placed over photos/media
+                // rather than on a page background — close, prev/next, and similar.
+                glass: "rounded-full bg-white/15 border border-white/25 text-white backdrop-blur-xl shadow-[0_2px_12px_rgba(0,0,0,0.25),inset_0_1px_1px_rgba(255,255,255,0.35)] transition-all hover:bg-white/25 hover:scale-110 active:scale-95 [&_svg]:drop-shadow-sm",
             },
             size: {
                 default: "h-10 px-4 py-2",

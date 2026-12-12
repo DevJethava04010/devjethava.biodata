@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 // Shown while /api/photos is loading, and if it ever fails — the gallery
@@ -11,11 +12,6 @@ const FALLBACK_PHOTOS = [
 ];
 
 type Photo = { filename: string; alt: string };
-
-// iOS-style frosted glass: a light translucent tint plus blur, independent of
-// the site's own light/dark theme since these buttons sit on top of photos.
-const ARROW_BUTTON_CLASS =
-    "absolute top-1/2 -translate-y-1/2 flex items-center justify-center h-10 w-10 rounded-full bg-white/15 border border-white/25 text-white backdrop-blur-xl shadow-[0_2px_12px_rgba(0,0,0,0.25),inset_0_1px_1px_rgba(255,255,255,0.35)] transition-all duration-200 hover:bg-white/25 hover:scale-110 active:scale-95";
 
 const PhotoGallery = () => {
     const [photos, setPhotos] = useState<Photo[]>(FALLBACK_PHOTOS);
@@ -93,12 +89,24 @@ const PhotoGallery = () => {
 
                             {photos.length > 1 && (
                                 <>
-                                    <button onClick={() => go(-1)} aria-label="Previous photo" className={`left-2 ${ARROW_BUTTON_CLASS}`}>
-                                        <ChevronLeft className="h-5 w-5 drop-shadow-sm" />
-                                    </button>
-                                    <button onClick={() => go(1)} aria-label="Next photo" className={`right-2 ${ARROW_BUTTON_CLASS}`}>
-                                        <ChevronRight className="h-5 w-5 drop-shadow-sm" />
-                                    </button>
+                                    <Button
+                                        variant="glass"
+                                        size="icon"
+                                        onClick={() => go(-1)}
+                                        aria-label="Previous photo"
+                                        className="absolute left-2 top-1/2 -translate-y-1/2"
+                                    >
+                                        <ChevronLeft className="h-5 w-5" />
+                                    </Button>
+                                    <Button
+                                        variant="glass"
+                                        size="icon"
+                                        onClick={() => go(1)}
+                                        aria-label="Next photo"
+                                        className="absolute right-2 top-1/2 -translate-y-1/2"
+                                    >
+                                        <ChevronRight className="h-5 w-5" />
+                                    </Button>
                                 </>
                             )}
                         </div>
