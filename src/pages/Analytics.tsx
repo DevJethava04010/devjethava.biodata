@@ -1,14 +1,16 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Loader2, RefreshCw, Users, Eye, Clock, Bot, LogOut } from "lucide-react";
+import { Loader2, RefreshCw, Users, Eye, Clock, Bot, LogOut, Star } from "lucide-react";
 import BarList from "@/components/analytics/BarList";
 import LoginGate from "@/components/analytics/LoginGate";
 import PhotoManager from "@/components/analytics/PhotoManager";
 import RecentVisitsTable from "@/components/analytics/RecentVisitsTable";
+import ReviewsTable from "@/components/analytics/ReviewsTable";
 import StatTile from "@/components/analytics/StatTile";
 import VisitsChart from "@/components/analytics/VisitsChart";
 import { useAnalyticsToken } from "@/hooks/use-analytics-token";
+import { useReviews } from "@/hooks/use-reviews";
 import { useStats } from "@/hooks/use-stats";
 import { authedFetch } from "@/lib/api-client";
 import { formatDuration } from "@/lib/format";
@@ -25,6 +27,7 @@ const Analytics = () => {
     };
 
     const { stats, loading, error, reload, hasLoadedOnce } = useStats(token, includeBots, handleUnauthorized);
+    const { reviews, loading: reviewsLoading } = useReviews(token, handleUnauthorized);
 
     const handleLogin = async (email: string, password: string) => {
         setLoggingIn(true);
@@ -70,6 +73,7 @@ const Analytics = () => {
     }
 
     const totals = stats?.totals ?? {};
+    const avgRating = reviews?.length ? (reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length).toFixed(1) : "—";
 
     return (
         <div className="min-h-screen bg-background px-4 py-8">
@@ -96,12 +100,14 @@ const Analytics = () => {
 
                 {error && <Card className="p-4 text-sm text-destructive">{error}</Card>}
 
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
                     <StatTile icon={Eye} label="Total visits" value={totals.total ?? 0} />
                     <StatTile icon={Users} label="Unique devices" value={totals.unique_visitors ?? 0} />
                     <StatTile icon={Eye} label="Last 24h" value={totals.last_24h ?? 0} />
                     <StatTile icon={Eye} label="Last 7 days" value={totals.last_7d ?? 0} />
                     <StatTile icon={Clock} label="Avg. time" value={formatDuration(totals.avg_duration_ms)} />
+                    <StatTile icon={Star} label="Reviews" value={reviews?.length ?? 0} />
+                    <StatTile icon={Star} label="Avg. rating" value={avgRating} />
                 </div>
 
                 <VisitsChart daily={stats?.daily ?? []} />
@@ -116,6 +122,8 @@ const Analytics = () => {
                 </div>
 
                 <PhotoManager token={token} onUnauthorized={handleUnauthorized} />
+
+                <ReviewsTable reviews={reviews ?? []} loading={reviewsLoading} />
 
                 <RecentVisitsTable visits={stats?.recent ?? []} loading={loading} />
             </div>
