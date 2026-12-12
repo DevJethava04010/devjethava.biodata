@@ -137,6 +137,11 @@ sees no prompt.
      never the raw token.
 3. Redeploy, open `https://<your-domain>/analytics` and sign in.
 
+Signing in stores the token in the browser's `localStorage`, so you stay signed in across
+reloads until you hit **Log out** (top-right of the dashboard) or the token stops being valid.
+The first `/api/stats` response after signing in is awaited behind a plain loading screen —
+the dashboard never renders mid-load with every stat sitting at 0.
+
 ### Environment variables
 
 All of these also live in `.env.example`.
@@ -150,6 +155,17 @@ All of these also live in `.env.example`.
 | `ANALYTICS_STORE_IP` | No | Set to `false` to store a truncated IP (last octet zeroed) instead of the full address |
 | `ANALYTICS_GEO_FALLBACK` | No | Set to `true` to let the server fall back to a third-party IP-geolocation lookup when Vercel's own edge headers carry no city (off by default — keeps visitor IPs from leaving Vercel) |
 | `VITE_DISABLE_ANALYTICS` | No | Set to `true` client-side to disable visit tracking entirely (useful for local dev) |
+
+### Troubleshooting: "sign in succeeds, then immediately says session expired"
+
+This happens if `ANALYTICS_TOKEN` (or `ANALYTICS_EMAIL`/`ANALYTICS_PASSWORD`) has an invisible
+trailing newline — easy to pick up by copy-pasting straight from a terminal (e.g. the output of
+`openssl rand -hex 32` always ends with one). The browser strips that from an outgoing header,
+so the token it sends no longer matches the untrimmed value the server compares against — a
+deterministic, permanent mismatch, not an intermittent one. The code (`api/_auth.ts`,
+`api/login.ts`) already `.trim()`s these values server-side, so this shouldn't happen going
+forward regardless of how the env var was pasted in — but if you ever see this again, re-check
+those three values for stray whitespace first.
 
 ### A note on privacy
 
@@ -181,6 +197,26 @@ table, so you can change the gallery without a redeploy.
   `deleted` flag on the row, not a file/manifest change, so it survives redeploys without the
   manifest-seeding step resurrecting it; the photo stays out of both the public gallery and the
   admin picker from then on.
+
+**Lightbox:** clicking a thumbnail opens it full-size with left/right navigation — click wraps
+around (last photo → next goes back to first), arrow keys work while it's open, and each
+transition slides/fades in from the direction you navigated. Close/prev/next all share one
+frosted-glass icon button style (see below).
+
+## Design tokens (`glass`)
+
+The lightbox's close/prev/next buttons share one reusable look — an iOS-style frosted glass
+circle with a golden frame matching the profile photo's own border — defined as actual tokens,
+not a one-off class string, so any future icon button placed over a photo or other media can
+reuse it directly:
+
+- `src/index.css`: `--glass` (the tint base) and `--shadow-glass` (the depth shadow), kept
+  constant across light/dark mode since these controls sit on top of arbitrary photo content,
+  not the page background.
+- `tailwind.config.ts`: wires those in as `colors.glass` (usable as `bg-glass/15`, `bg-glass/25`,
+  …) and `boxShadow.glass`.
+- `src/components/ui/button.tsx`: the `glass` variant on the shared `Button` — just add
+  `<Button variant="glass" size="icon">` to match.
 
 ## How can I deploy this project?
 
