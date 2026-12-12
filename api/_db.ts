@@ -85,9 +85,13 @@ export function ensurePhotosSchema() {
                     alt         text NOT NULL DEFAULT '',
                     visible     boolean NOT NULL DEFAULT false,
                     sort_order  integer NOT NULL DEFAULT 0,
+                    deleted     boolean NOT NULL DEFAULT false,
                     updated_at  timestamptz NOT NULL DEFAULT now()
                 )
             `;
+            // Safe to run every time: adds the column only if an older deploy
+            // created the table before `deleted` existed.
+            await sql`ALTER TABLE photos ADD COLUMN IF NOT EXISTS deleted boolean NOT NULL DEFAULT false`;
             for (const [index, photo] of PHOTO_MANIFEST.entries()) {
                 await sql`
                     INSERT INTO photos (filename, alt, visible, sort_order)

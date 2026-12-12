@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { isAuthorized } from "./_auth.js";
 import { ensurePhotosSchema, hasDb, sql } from "./_db.js";
-import { int, text } from "./_http.js";
+import { int, parseJsonBody, text } from "./_http.js";
 import { MANIFEST_BY_FILENAME, PHOTO_MANIFEST } from "./_photos-manifest.js";
 
 // Shown on the public site before any admin selection exists / if the DB isn't set up yet.
@@ -12,7 +12,7 @@ const FALLBACK_PHOTOS = PHOTO_MANIFEST.filter((photo) => photo.defaultVisible).m
     sortOrder: index,
 }));
 
-type PhotoRow = { filename: string; alt: string; visible: boolean; sort_order: number };
+type PhotoRow = { filename: string; alt: string; visible: boolean; sort_order: number; deleted: boolean };
 
 async function handleGet(request: VercelRequest, response: VercelResponse) {
     if (!hasDb) {
@@ -22,11 +22,11 @@ async function handleGet(request: VercelRequest, response: VercelResponse) {
     const admin = isAuthorized(request);
     await ensurePhotosSchema();
     const rows = (await sql!`
-        SELECT filename, alt, visible, sort_order FROM photos ORDER BY sort_order ASC, filename ASC
+        SELECT filename, alt, visible, sort_order, deleted FROM photos ORDER BY sort_order ASC, filename ASC
     `) as PhotoRow[];
 
     const photos = rows
-        .filter((row) => admin || row.visible)
+        .filter((row) => !row.deleted && (admin || row.visible))
         .map((row) => ({ filename: row.filename, alt: row.alt, visible: row.visible, sortOrder: row.sort_order }));
 
     response.setHeader("Cache-Control", admin ? "no-store" : "public, max-age=60");
@@ -36,8 +36,7 @@ async function handleGet(request: VercelRequest, response: VercelResponse) {
 type PhotoUpdate = { filename: string; visible: boolean; sortOrder: number };
 
 function parseUpdates(body: unknown): PhotoUpdate[] {
-    const raw = typeof body === "string" ? JSON.parse(body || "{}") : body;
-    const list = (raw as { photos?: unknown })?.photos;
+    const list = parseJsonBody(body).photos;
     if (!Array.isArray(list)) return [];
 
     const updates: PhotoUpdate[] = [];
@@ -73,11 +72,31 @@ async function handlePut(request: VercelRequest, response: VercelResponse) {
     return handleGet(request, response);
 }
 
+async function handleDelete(request: VercelRequest, response: VercelResponse) {
+    if (!isAuthorized(request)) return response.status(401).json({ error: "Unauthorized" });
+    if (!hasDb) return response.status(503).json({ error: "No database configured" });
+
+    const body = parseJsonBody(request.body);
+    const filename = text(body.filename, 255);
+    if (!filename || !MANIFEST_BY_FILENAME.has(filename)) {
+        return response.status(400).json({ error: "Unknown photo filename" });
+    }
+
+    await ensurePhotosSchema();
+    // Soft delete: the manifest-seeding step only ever inserts a row that
+    // doesn't exist yet, so once a row is marked deleted it stays deleted
+    // across redeploys/cold starts instead of being silently re-added.
+    await sql!`UPDATE photos SET deleted = true, updated_at = now() WHERE filename = ${filename}`;
+
+    return handleGet(request, response);
+}
+
 export default async function handler(request: VercelRequest, response: VercelResponse) {
     try {
         if (request.method === "GET") return await handleGet(request, response);
         if (request.method === "PUT") return await handlePut(request, response);
-        response.setHeader("Allow", "GET, PUT");
+        if (request.method === "DELETE") return await handleDelete(request, response);
+        response.setHeader("Allow", "GET, PUT, DELETE");
         return response.status(405).json({ error: "Method not allowed" });
     } catch (error) {
         console.error("photos failed:", error);

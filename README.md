@@ -80,7 +80,7 @@ api/                        Vercel serverless functions (one file = one endpoint
   login.ts                  POST /api/login   — email+password -> ANALYTICS_TOKEN
   track.ts                  POST /api/track   — records one visit per page load
   stats.ts                  GET  /api/stats   — aggregated dashboard data (token-gated)
-  photos.ts                 GET/PUT /api/photos — public photo list / admin selection
+  photos.ts                 GET/PUT/DELETE /api/photos — public list / admin selection / delete
 
 src/
   pages/                    one file per route — Index (the biodata page), Analytics
@@ -176,6 +176,11 @@ table, so you can change the gallery without a redeploy.
 - **`PUT /api/photos`** (token-gated) saves a new visible/order selection — this is what the
   dashboard's **Homepage gallery** card calls when you check/uncheck photos and hit
   **Save changes**.
+- **`DELETE /api/photos`** (token-gated, `{ filename }` body) soft-deletes a photo — the
+  dashboard's trash icon on each thumbnail calls this after you confirm in the dialog. It's a
+  `deleted` flag on the row, not a file/manifest change, so it survives redeploys without the
+  manifest-seeding step resurrecting it; the photo stays out of both the public gallery and the
+  admin picker from then on.
 
 ## How can I deploy this project?
 
