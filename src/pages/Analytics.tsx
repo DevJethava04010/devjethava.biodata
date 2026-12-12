@@ -3,36 +3,69 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Loader2, RefreshCw, Users, Eye, Clock, Bot, LogOut } from "lucide-react";
 import BarList from "@/components/analytics/BarList";
+import LoginGate from "@/components/analytics/LoginGate";
 import PhotoManager from "@/components/analytics/PhotoManager";
 import RecentVisitsTable from "@/components/analytics/RecentVisitsTable";
 import StatTile from "@/components/analytics/StatTile";
-import TokenGate from "@/components/analytics/TokenGate";
 import VisitsChart from "@/components/analytics/VisitsChart";
 import { useAnalyticsToken } from "@/hooks/use-analytics-token";
 import { useStats } from "@/hooks/use-stats";
+import { authedFetch } from "@/lib/api-client";
 import { formatDuration } from "@/lib/format";
 
 const Analytics = () => {
     const { token, setToken, logout } = useAnalyticsToken();
     const [includeBots, setIncludeBots] = useState(false);
     const [loginError, setLoginError] = useState<string | null>(null);
+    const [loggingIn, setLoggingIn] = useState(false);
 
     const handleUnauthorized = () => {
-        setLoginError("Wrong token.");
+        setLoginError("Your session expired — please sign in again.");
         logout();
     };
 
-    const { stats, loading, error, reload } = useStats(token, includeBots, handleUnauthorized);
+    const { stats, loading, error, reload, hasLoadedOnce } = useStats(token, includeBots, handleUnauthorized);
+
+    const handleLogin = async (email: string, password: string) => {
+        setLoggingIn(true);
+        setLoginError(null);
+
+        // /api/login checks email+password server-side and only ever returns a
+        // token once they're confirmed valid — so the dashboard never mounts
+        // on an unverified token in the first place (no credentials check is
+        // done here).
+        const result = await authedFetch<{ token: string }>("/api/login", "", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email, password }),
+        });
+
+        setLoggingIn(false);
+        if (!result.ok || !result.data?.token) {
+            setLoginError(result.error ?? "Invalid email or password");
+            return;
+        }
+        setToken(result.data.token);
+    };
 
     if (!token) {
         return (
-            <TokenGate
+            <LoginGate
                 error={loginError}
-                onSubmit={(value) => {
-                    setLoginError(null);
-                    setToken(value);
-                }}
+                loading={loggingIn}
+                onSubmit={(email, password) => void handleLogin(email, password)}
             />
+        );
+    }
+
+    // A login-verified token is always valid, but the first /api/stats call
+    // still takes a moment — show a loading screen instead of a dashboard
+    // full of zeros while that first response is in flight.
+    if (!hasLoadedOnce) {
+        return (
+            <div className="min-h-screen bg-background flex items-center justify-center">
+                <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+            </div>
         );
     }
 

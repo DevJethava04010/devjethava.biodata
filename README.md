@@ -77,6 +77,7 @@ api/                        Vercel serverless functions (one file = one endpoint
   _geo.ts                   IP → approximate location (Vercel edge headers; no browser prompt)
   _ua.ts                    dependency-free user-agent parser (browser/OS/device)
   _photos-manifest.ts       the fixed list of photos an admin can pick from
+  login.ts                  POST /api/login   — email+password -> ANALYTICS_TOKEN
   track.ts                  POST /api/track   — records one visit per page load
   stats.ts                  GET  /api/stats   — aggregated dashboard data (token-gated)
   photos.ts                 GET/PUT /api/photos — public photo list / admin selection
@@ -86,7 +87,7 @@ src/
                              (the admin dashboard), NotFound
   components/
     analytics/              dashboard building blocks: StatTile, BarList, VisitsChart,
-                             RecentVisitsTable, PhotoManager, TokenGate
+                             RecentVisitsTable, PhotoManager, LoginGate
     ui/                     shadcn primitives (Button, Card, Dialog, …)
     PhotoGallery.tsx, DetailRow.tsx, SectionTitle.tsx, NavLink.tsx — biodata-page pieces
   hooks/
@@ -126,10 +127,15 @@ sees no prompt.
 
 1. **Database** — project → Storage → Create Database → Postgres (Neon). Vercel injects
    `DATABASE_URL` automatically. The `visits` and `photos` tables are created on first use.
-2. **Dashboard token** — project → Settings → Environment Variables → add `ANALYTICS_TOKEN`
-   with a long random string (e.g. `openssl rand -hex 32`). Without it, `/api/stats` returns 503
-   and `/analytics` stays shut; `/api/photos` just serves the public (read-only) view.
-3. Redeploy, open `https://<your-domain>/analytics` and enter the token.
+2. **Dashboard login** — project → Settings → Environment Variables → add:
+   - `ANALYTICS_TOKEN` — a long random string (e.g. `openssl rand -hex 32`). This is what every
+     analytics/photos API call checks internally; without it `/api/stats` returns 503 and
+     `/api/photos` only serves its public (read-only) view.
+   - `ANALYTICS_EMAIL` / `ANALYTICS_PASSWORD` — the credentials the `/analytics` sign-in form
+     checks. On success, `api/login.ts` hands back `ANALYTICS_TOKEN` to the browser, which stores
+     it and uses it for every later request — the admin only ever types an email and password,
+     never the raw token.
+3. Redeploy, open `https://<your-domain>/analytics` and sign in.
 
 ### Environment variables
 
@@ -138,7 +144,8 @@ All of these also live in `.env.example`.
 | Variable | Required | Purpose |
 |---|---|---|
 | `DATABASE_URL` | Yes (for analytics/photos to work) | Injected automatically by Vercel's Postgres/Neon integration |
-| `ANALYTICS_TOKEN` | Yes, to use `/analytics` | Password gating the dashboard and photo-selection API |
+| `ANALYTICS_TOKEN` | Yes, to use `/analytics` | The bearer token every analytics/photos API call checks; handed to the browser by `/api/login` after a correct sign-in |
+| `ANALYTICS_EMAIL` / `ANALYTICS_PASSWORD` | Yes, to use `/analytics` | The sign-in credentials checked by `api/login.ts` |
 | `ANALYTICS_SALT` | No | Extra salt mixed into the stored IP hash |
 | `ANALYTICS_STORE_IP` | No | Set to `false` to store a truncated IP (last octet zeroed) instead of the full address |
 | `ANALYTICS_GEO_FALLBACK` | No | Set to `true` to let the server fall back to a third-party IP-geolocation lookup when Vercel's own edge headers carry no city (off by default — keeps visitor IPs from leaving Vercel) |
