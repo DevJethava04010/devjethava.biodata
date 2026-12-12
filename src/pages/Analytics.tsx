@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Loader2, RefreshCw, Users, Eye, Clock, Bot, LogOut, Star } from "lucide-react";
 import BarList from "@/components/analytics/BarList";
+import FlushDataButton from "@/components/analytics/FlushDataButton";
 import LoginGate from "@/components/analytics/LoginGate";
 import PhotoManager from "@/components/analytics/PhotoManager";
 import RecentVisitsTable from "@/components/analytics/RecentVisitsTable";
@@ -27,7 +28,7 @@ const Analytics = () => {
     };
 
     const { stats, loading, error, reload, hasLoadedOnce } = useStats(token, includeBots, handleUnauthorized);
-    const { reviews, loading: reviewsLoading } = useReviews(token, handleUnauthorized);
+    const { reviews, loading: reviewsLoading, reload: reloadReviews } = useReviews(token, handleUnauthorized);
 
     const handleLogin = async (email: string, password: string) => {
         setLoggingIn(true);
@@ -126,6 +127,23 @@ const Analytics = () => {
                 <ReviewsTable reviews={reviews ?? []} loading={reviewsLoading} />
 
                 <RecentVisitsTable visits={stats?.recent ?? []} loading={loading} />
+
+                <Card className="p-4 border-destructive/30 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h3 className="text-sm font-semibold text-foreground">Danger zone</h3>
+                        <p className="text-xs text-muted-foreground">
+                            Permanently delete every recorded visit and review. Your photo gallery is unaffected.
+                        </p>
+                    </div>
+                    <FlushDataButton
+                        token={token}
+                        onUnauthorized={handleUnauthorized}
+                        onFlushed={() => {
+                            void reload();
+                            void reloadReviews();
+                        }}
+                    />
+                </Card>
             </div>
         </div>
     );
