@@ -22,9 +22,14 @@ export default async function handler(request: VercelRequest, response: VercelRe
         return response.status(405).json({ error: "Method not allowed" });
     }
 
-    const expectedEmail = process.env.ANALYTICS_EMAIL;
-    const expectedPassword = process.env.ANALYTICS_PASSWORD;
-    const token = process.env.ANALYTICS_TOKEN;
+    // .trim(): these are often pasted into Vercel's env var UI straight from a
+    // terminal (e.g. `openssl rand -hex 32`'s output), which easily carries an
+    // invisible trailing newline that would otherwise make login fail (or
+    // succeed here but then fail every later request) in a way that's
+    // genuinely hard to spot by eye.
+    const expectedEmail = process.env.ANALYTICS_EMAIL?.trim();
+    const expectedPassword = process.env.ANALYTICS_PASSWORD?.trim();
+    const token = process.env.ANALYTICS_TOKEN?.trim();
     if (!expectedEmail || !expectedPassword || !token) {
         return response.status(503).json({ error: "Analytics login is not configured on the server" });
     }
