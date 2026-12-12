@@ -59,6 +59,57 @@ This project is built with:
 - React
 - shadcn-ui
 - Tailwind CSS
+- Recharts (visitor analytics charts)
+- Vercel Serverless Functions (`api/*.ts`) + Neon Postgres (`@neondatabase/serverless`) for the
+  analytics/photo backend
+
+## Project architecture
+
+This is a single-page app (Vite + React Router) with a small serverless backend living
+alongside it in `api/`. Routes are thin — each page composes hooks and components rather than
+doing its own data-fetching and formatting inline.
+
+```
+api/                        Vercel serverless functions (one file = one endpoint)
+  _auth.ts                  shared ANALYTICS_TOKEN check (timing-safe, header or ?token=)
+  _http.ts                  shared request-parsing helpers (first/text/int/parseJsonBody)
+  _db.ts                    Neon client + schema creation for `visits` and `photos` tables
+  _geo.ts                   IP → approximate location (Vercel edge headers; no browser prompt)
+  _ua.ts                    dependency-free user-agent parser (browser/OS/device)
+  _photos-manifest.ts       the fixed list of photos an admin can pick from
+  track.ts                  POST /api/track   — records one visit per page load
+  stats.ts                  GET  /api/stats   — aggregated dashboard data (token-gated)
+  photos.ts                 GET/PUT /api/photos — public photo list / admin selection
+
+src/
+  pages/                    one file per route — Index (the biodata page), Analytics
+                             (the admin dashboard), NotFound
+  components/
+    analytics/              dashboard building blocks: StatTile, BarList, VisitsChart,
+                             RecentVisitsTable, PhotoManager, TokenGate
+    ui/                     shadcn primitives (Button, Card, Dialog, …)
+    PhotoGallery.tsx, DetailRow.tsx, SectionTitle.tsx, NavLink.tsx — biodata-page pieces
+  hooks/
+    use-analytics-token.ts  localStorage-backed /analytics access token + logout
+    use-stats.ts            fetches /api/stats, handles 401 by logging out
+    use-pdf-download.ts     renders the biodata page to a multi-page PDF
+    use-mobile.tsx, use-toast.ts
+  lib/
+    api-client.ts           authedFetch() — the one place that attaches the analytics
+                             token header and normalizes fetch/HTTP/JSON errors
+    analytics.ts            trackVisit() — fires once per page load from App.tsx
+    format.ts               formatDuration/formatDay shared by the dashboard
+    utils.ts                cn() class-merging helper
+  types/
+    analytics.ts, photo.ts  shapes shared between components (mirror what the API returns)
+```
+
+Why it's split this way: `stats.ts` and `photos.ts` both need the same token check and the
+same request-parsing, so those live once in `_auth.ts`/`_http.ts` instead of being copy-pasted.
+On the frontend, the dashboard's stats-loading and photo-management both need the same
+fetch-with-token-header-and-handle-401 behavior, so that lives once in `lib/api-client.ts` +
+`hooks/use-stats.ts`, and `PhotoGallery.tsx` / `PhotoManager.tsx` share one `Photo` type instead
+of each declaring their own.
 
 ## Visitor analytics
 
@@ -74,19 +125,50 @@ sees no prompt.
 ### Setup on Vercel
 
 1. **Database** — project → Storage → Create Database → Postgres (Neon). Vercel injects
-   `DATABASE_URL` automatically. The `visits` table is created on the first request.
+   `DATABASE_URL` automatically. The `visits` and `photos` tables are created on first use.
 2. **Dashboard token** — project → Settings → Environment Variables → add `ANALYTICS_TOKEN`
-   with a long random string. Without it `/api/stats` returns 503 and the dashboard stays shut.
+   with a long random string (e.g. `openssl rand -hex 32`). Without it, `/api/stats` returns 503
+   and `/analytics` stays shut; `/api/photos` just serves the public (read-only) view.
 3. Redeploy, open `https://<your-domain>/analytics` and enter the token.
 
-Optional variables are listed in `.env.example` — including `ANALYTICS_STORE_IP=false` to
-store a truncated IP instead of the full address.
+### Environment variables
+
+All of these also live in `.env.example`.
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `DATABASE_URL` | Yes (for analytics/photos to work) | Injected automatically by Vercel's Postgres/Neon integration |
+| `ANALYTICS_TOKEN` | Yes, to use `/analytics` | Password gating the dashboard and photo-selection API |
+| `ANALYTICS_SALT` | No | Extra salt mixed into the stored IP hash |
+| `ANALYTICS_STORE_IP` | No | Set to `false` to store a truncated IP (last octet zeroed) instead of the full address |
+| `ANALYTICS_GEO_FALLBACK` | No | Set to `true` to let the server fall back to a third-party IP-geolocation lookup when Vercel's own edge headers carry no city (off by default — keeps visitor IPs from leaving Vercel) |
+| `VITE_DISABLE_ANALYTICS` | No | Set to `true` client-side to disable visit tracking entirely (useful for local dev) |
 
 ### A note on privacy
 
 IP-derived location and device details are personal data under GDPR/DPDP. The site has no
 consent banner, so if visitors from the EU/UK matter to you, either add one or set
 `ANALYTICS_STORE_IP=false` and drop the lat/long columns.
+
+## Homepage photo gallery
+
+The "Photo Gallery" section on the biodata page isn't hardcoded — which photos show, and in
+what order, is controlled from the `/analytics` dashboard and stored in the `photos` Postgres
+table, so you can change the gallery without a redeploy.
+
+- **`public/photos/`** holds the actual image files, served as plain static files (not bundled
+  into the JS, so swapping the selection doesn't require a rebuild).
+- **`api/_photos-manifest.ts`** lists every photo an admin is allowed to pick from. Adding a new
+  photo means adding the file to `public/photos/` and an entry here — it becomes pickable after
+  the next deploy, defaulting to hidden until an admin turns it on.
+- **`GET /api/photos`** is public and returns only the currently-visible photos, in order — this
+  is what `PhotoGallery.tsx` on the homepage fetches. If the database isn't set up yet, it falls
+  back to a small built-in default list so the gallery is never empty.
+  With a valid `ANALYTICS_TOKEN`, the same endpoint also returns the hidden photos, for the
+  admin UI.
+- **`PUT /api/photos`** (token-gated) saves a new visible/order selection — this is what the
+  dashboard's **Homepage gallery** card calls when you check/uncheck photos and hit
+  **Save changes**.
 
 ## How can I deploy this project?
 
