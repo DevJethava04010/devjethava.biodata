@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { timingSafeEqual } from "node:crypto";
-import { ensureSchema, hasDb, sql } from "./_db";
+import { ensureSchema, hasDb, sql } from "./_db.js";
 
 function first(value: string | string[] | undefined): string | null {
     if (Array.isArray(value)) return value[0] ?? null;

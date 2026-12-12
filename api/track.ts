@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { ensureSchema, hasDb, sql } from "./_db";
-import { getClientIp, hashIp, maskIp, resolveGeo } from "./_geo";
-import { parseUserAgent } from "./_ua";
+import { ensureSchema, hasDb, sql } from "./_db.js";
+import { getClientIp, hashIp, maskIp, resolveGeo } from "./_geo.js";
+import { parseUserAgent } from "./_ua.js";
 
 const MAX_BODY_BYTES = 16 * 1024;
 
