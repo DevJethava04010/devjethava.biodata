@@ -2,6 +2,13 @@ import type { VercelRequest } from "@vercel/node";
 import { timingSafeEqual } from "node:crypto";
 import { first } from "./_http.js";
 
+/** Constant-time string comparison — avoids leaking a length/prefix match via response timing. */
+function safeEqual(a: string, b: string): boolean {
+    const bufA = Buffer.from(a);
+    const bufB = Buffer.from(b);
+    return bufA.length === bufB.length && timingSafeEqual(bufA, bufB);
+}
+
 /**
  * Checks the `x-analytics-token` header (or a `?token=` query param, for links)
  * against ANALYTICS_TOKEN using a constant-time comparison. Shared by every
@@ -21,7 +28,22 @@ export function isAuthorized(request: VercelRequest): boolean {
     const provided = first(request.headers["x-analytics-token"]) ?? first(request.query?.token as string | string[] | undefined);
     if (!provided) return false;
 
-    const a = Buffer.from(provided.trim());
-    const b = Buffer.from(expected);
-    return a.length === b.length && timingSafeEqual(a, b);
+    return safeEqual(provided.trim(), expected);
+}
+
+/**
+ * Re-checks the admin's email+password against ANALYTICS_EMAIL/PASSWORD.
+ * Used by login.ts to issue the bearer token, and as an extra confirmation
+ * step for destructive actions (flushing data) that already require a valid
+ * token — proving "it's really you" a second time, not just "you still have
+ * a valid session".
+ */
+export function verifyCredentials(email: string, password: string): boolean {
+    const expectedEmail = process.env.ANALYTICS_EMAIL?.trim();
+    const expectedPassword = process.env.ANALYTICS_PASSWORD?.trim();
+    if (!expectedEmail || !expectedPassword) return false;
+
+    const emailMatches = email !== "" && safeEqual(email.toLowerCase(), expectedEmail.toLowerCase());
+    const passwordMatches = password !== "" && safeEqual(password, expectedPassword);
+    return emailMatches && passwordMatches;
 }
