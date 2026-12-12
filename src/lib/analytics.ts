@@ -1,5 +1,4 @@
-const VISITOR_KEY = "biodata.visitorId";
-const SESSION_KEY = "biodata.sessionId";
+import { getSessionId, getVisitorId } from "@/lib/visitor-id";
 
 // Browser extras that are not in the standard DOM lib yet.
 type UserAgentData = {
@@ -34,24 +33,6 @@ declare global {
 const nav = typeof navigator === "undefined" ? undefined : (navigator as ExtendedNavigator);
 
 let started = false;
-
-function randomId(): string {
-    if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
-    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
-}
-
-/** A stable id per browser (localStorage) and per tab session (sessionStorage), with private-mode fallbacks. */
-function persistedId(storage: Storage | undefined, key: string): string {
-    try {
-        const existing = storage?.getItem(key);
-        if (existing) return existing;
-        const created = randomId();
-        storage?.setItem(key, created);
-        return created;
-    } catch {
-        return randomId();
-    }
-}
 
 async function uaHints() {
     const uaData = nav?.userAgentData;
@@ -92,8 +73,8 @@ async function collect() {
     const connection = nav?.connection;
 
     return {
-        visitorId: persistedId(window.localStorage, VISITOR_KEY),
-        sessionId: persistedId(window.sessionStorage, SESSION_KEY),
+        visitorId: getVisitorId(),
+        sessionId: getSessionId(),
         path: window.location.pathname + window.location.search,
         referrer: document.referrer || null,
         language: navigator.language,
